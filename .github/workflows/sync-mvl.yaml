@@ -32,6 +32,9 @@ jobs:
         with:
           ref: ${{ env.TARGET_BRANCH }}
           fetch-depth: 0
+          # push over SSH with a write deploy key: GITHUB_TOKEN can never push changes to
+          # .github/workflows/, which MVL's branch sometimes contains. gh still uses GITHUB_TOKEN.
+          ssh-key: ${{ secrets.SYNC_DEPLOY_KEY }}
           lfs: false
           submodules: false
 
