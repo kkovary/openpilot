@@ -45,8 +45,10 @@ jobs:
 
       - name: Update mirror branch
         run: |
-          # mirror tracks MVL exactly, including any history rewrites on his side
-          git push --force origin "$UPSTREAM_SHA:refs/heads/$MIRROR_BRANCH"
+          # mirror tracks MVL exactly, including any history rewrites on his side.
+          # --no-verify skips the git-lfs pre-push hook: LFS objects live in sunnypilot's HF store
+          # (see .lfsconfig) and we have no credentials for it; we only need to push the pointers.
+          git push --no-verify --force origin "$UPSTREAM_SHA:refs/heads/$MIRROR_BRANCH"
 
       - name: Merge into main
         env:
@@ -59,7 +61,7 @@ jobs:
           fi
 
           if git merge --no-edit -m "Merge MVL $UPSTREAM_BRANCH ($short)" "$UPSTREAM_SHA"; then
-            git push origin "HEAD:$TARGET_BRANCH"
+            git push --no-verify origin "HEAD:$TARGET_BRANCH"
             echo "merged MVL $short into $TARGET_BRANCH"
             exit 0
           fi
