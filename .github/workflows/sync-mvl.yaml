@@ -1,7 +1,8 @@
 # Keeps this fork in step with MVL's Honda branch.
 #  - `mvl` is an exact mirror of mvl-boston/openpilot:sp-honda-dev-202608 (never edit it by hand).
 #  - `main` = mvl + our mods. New MVL commits are merged into `main` automatically when they merge
-#    cleanly; on a conflict, `main` is left alone and a PR from `mvl` into `main` is opened to resolve by hand.
+#    cleanly (conflicts only in .gitmodules/submodule pins resolve to MVL's side); on any other
+#    conflict, `main` is left alone and a PR from `mvl` into `main` is opened to resolve by hand.
 name: sync from MVL
 
 on:
@@ -70,6 +71,30 @@ jobs:
           fi
 
           conflicts=$(git diff --name-only --diff-filter=U)
+
+          # MVL repoints submodules constantly and sometimes rewrites his branch, which drops
+          # earlier repoints we already merged. We never customize submodules, so when the only
+          # conflicts are .gitmodules and submodule pins, take MVL's side.
+          only_submodules=true
+          for f in $conflicts; do
+            if [ "$f" != ".gitmodules" ] && [ "$(git ls-tree "$UPSTREAM_SHA" -- "$f" | awk '{print $1}')" != "160000" ]; then
+              only_submodules=false
+            fi
+          done
+          if $only_submodules; then
+            for f in $conflicts; do
+              if [ "$f" = ".gitmodules" ]; then
+                git checkout --theirs -- .gitmodules && git add .gitmodules
+              else
+                git update-index --cacheinfo "160000,$(git rev-parse "$UPSTREAM_SHA:$f"),$f"
+              fi
+            done
+            git commit --no-edit
+            git push --no-verify origin "HEAD:$TARGET_BRANCH"
+            echo "merged MVL $short into $TARGET_BRANCH, taking MVL's submodules for: $conflicts"
+            exit 0
+          fi
+
           git merge --abort
           echo "merge conflict with MVL $short:"
           echo "$conflicts"
